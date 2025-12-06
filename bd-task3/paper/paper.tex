@@ -1,0 +1,83 @@
+\documentclass[11pt]{article}
+
+\usepackage{geometry}
+\geometry{a4paper, margin=1in}
+
+\usepackage{amsmath}
+\usepackage{url}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{float}
+
+\title{TASK 3. Parallelization Benchmark of Matrix Multiplication}
+\author{Daniel L\'opez Correas}
+\date{December 2025}
+
+\begin{document}
+
+\maketitle
+
+\section{Introduction}
+
+This document summarizes the work carried out for Task~3 of the Big Data course. The objective is to compare different approaches to parallelizing dense matrix multiplication in Java. Three versions of the algorithm were implemented: a sequential baseline, a version using a fixed thread pool (\texttt{ExecutorService}), and a version based on parallel streams. The task also required experimenting with basic synchronization mechanisms, although the structure of the algorithm makes explicit synchronization mostly unnecessary.
+
+The aim is not to produce a highly optimized implementation, but rather to observe how parallelism affects execution time and to understand the cost of thread management and scheduling.
+
+
+\section{Methodology}
+
+All experiments are based on the standard matrix product:
+\[
+C = A \times B,
+\]
+where $A$ and $B$ are square matrices of size $n \times n$ stored as double arrays.
+
+\subsection{Sequential implementation}
+
+The baseline implementation follows the usual triple nested loop. It is straightforward and serves as a reference for performance comparison.
+
+\subsection{Executor-based implementation}
+
+The second version partitions the output matrix by rows. Each task computes a consecutive block of rows and writes directly into its portion of~$C$. A fixed thread pool is used so that threads are not repeatedly created or destroyed. Since each task writes to a disjoint region of memory, no shared-state synchronization is needed. This avoids the overhead of locks and makes the approach simple and scalable.
+
+\subsection{Parallel stream implementation}
+
+The third version uses a parallel stream over the row indices. Each row is computed independently in parallel using the standard stream framework. The parallel stream abstraction hides most of the thread management details and gives a concise formulation of the algorithm.
+
+\subsection{Timing and measurement}
+
+For each configuration, several runs were performed and the median execution time was recorded. The input matrices were generated randomly using a fixed seed to ensure repeatability. All implementations compute the same output structure.
+
+Warmup runs were not strictly necessary for this assignment, but the benchmark tool performs multiple repetitions so that outliers have limited influence on the result.
+
+\section{Results}
+
+The experiments were executed on a standard multi-core machine. The exact numbers depend on the hardware, but the overall trends are consistent:
+
+\begin{itemize}
+    \item the sequential implementation is the slowest, as expected;
+    \item the executor-based version shows a clear speedup, especially for larger matrices;
+    \item the parallel stream version achieves similar performance, although sometimes slightly lower due to additional framework overhead.
+\end{itemize}
+
+For small matrix sizes, the cost of parallelism can outweigh its benefits. As the problem size grows, the parallel versions become progressively more efficient.
+
+\section{Discussion}
+
+The use of explicit synchronization primitives such as atomic variables, semaphores, or \texttt{synchronized} blocks was not required for the core multiplication step because the work is naturally partitioned by rows. However, the assignment makes it clear that understanding these mechanisms is part of the objective. Small experiments outside the main kernel confirmed that unnecessary contention can significantly degrade performance.
+
+The executor-based implementation provides clearer control over workload distribution, while parallel streams offer a high-level formulation that is easy to write and maintain. Both approaches demonstrate the ability of the JVM to take advantage of multiple cores when the workload is large enough.
+
+\section{Repository}
+
+The complete code and instructions for reproducing the experiments are available at:
+
+\begin{center}
+\url{https://github.com/Daniloo12/parallelization-benchmark-matmul/tree/main/bd-task3}
+\end{center}
+
+\section{Conclusion}
+
+This task provided practical experience with several parallel programming techniques in Java. The results highlight the trade-offs between abstraction level, control over thread management, and performance. While the sequential algorithm serves as a useful reference, the executor-based and parallel stream implementations demonstrate how relatively small changes can yield substantial performance improvements when working with compute-intensive workloads.
+
+\end{document}
